@@ -4,6 +4,7 @@ class WebAgent {
   constructor() {
     this.currentTab = null;
     this.currentSAM = null;
+    this.currentURL = null;
     this.isProcessing = false;
     this.messages = [];
     this.settings = {
@@ -56,6 +57,7 @@ class WebAgent {
       const tabs = await browser.tabs.query({ active: true, currentWindow: true });
       if (tabs.length > 0) {
         this.currentTab = tabs[0];
+        this.currentURL = tabs[0].url; // Initialize current URL
         
         // Check if content script is ready
         try {
@@ -198,6 +200,7 @@ class WebAgent {
 
       if (response.success) {
         this.currentSAM = response.sam;
+        this.currentURL = response.url; // Track current URL
         this.updateStatusCount(`${response.sam.json.meta.interactiveCount} interactive`);
         this.addSystemMessage(`Page analyzed (${this.settings.defaultMode} mode): ${response.sam.json.meta.totalCount} elements found`);
       } else {
@@ -413,6 +416,9 @@ Do not include any text outside the JSON object.`;
 
   async clickElement(idx) {
     try {
+      // Store current URL before click
+      const urlBefore = this.currentURL;
+      
       const response = await this.sendMessageToTab({
         action: 'clickElement',
         idx: idx
@@ -420,11 +426,65 @@ Do not include any text outside the JSON object.`;
 
       if (response.success) {
         this.addSystemMessage(`Clicked: ${response.element}`);
+        
+        // Wait a moment for navigation to complete
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        
+        // Check if URL changed
+        await this.checkForPageChange(urlBefore);
       } else {
         throw new Error(response.error);
       }
     } catch (error) {
       this.addMessage('error', `Failed to click element ${idx}: ${error.message}`);
+    }
+  }
+
+  async checkForPageChange(previousURL) {
+    try {
+      // Get current tab info
+      const tabs = await browser.tabs.query({ active: true, currentWindow: true });
+      if (tabs.length > 0) {
+        const newURL = tabs[0].url;
+        
+        // Check if URL changed
+        if (previousURL && newURL !== previousURL) {
+          this.currentURL = newURL;
+          this.currentTab = tabs[0]; // Update tab reference
+          this.addSystemMessage(`📄 Page navigated to: ${newURL}`);
+          this.addSystemMessage('🔄 Auto-extracting new page...');
+          
+          // Wait a bit for page to fully load
+          await new Promise(resolve => setTimeout(resolve, 1500));
+          
+          // Check if content script is loaded on new page
+          try {
+            await browser.tabs.sendMessage(this.currentTab.id, { action: 'ping' });
+          } catch (error) {
+            // Content script not loaded, try to inject
+            this.addSystemMessage('Injecting content scripts...');
+            try {
+              await browser.tabs.executeScript(this.currentTab.id, {
+                file: 'scripts/sam-extractor.js'
+              });
+              await browser.tabs.executeScript(this.currentTab.id, {
+                file: 'scripts/content.js'
+              });
+              await new Promise(resolve => setTimeout(resolve, 500));
+            } catch (injectError) {
+              this.addMessage('error', 'Failed to inject scripts on new page. You may need to refresh.');
+              return;
+            }
+          }
+          
+          // Clear old SAM and extract new page
+          this.currentSAM = null;
+          await this.extractPage();
+        }
+      }
+    } catch (error) {
+      console.error('Error checking for page change:', error);
+      this.addMessage('error', `Failed to auto-extract new page: ${error.message}`);
     }
   }
 
