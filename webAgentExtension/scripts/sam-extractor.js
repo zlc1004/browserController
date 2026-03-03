@@ -11,14 +11,15 @@
  */
 
 // Make extractSAM available globally for the extension
-window.extractSAM = function(config = {}) {
-  'use strict';
-
+window.extractSAM = function(config) {
+  // Handle default config
+  if (!config) config = {};
+  
   // Default configuration
-  const MODE = config.mode || 'complete'; // 'minimal' | 'balanced' | 'complete'
-  const VIEWPORT_BUFFER = config.viewportBuffer || 200; // pixels outside viewport to include
+  const MODE = config.mode || 'balanced';
+  const VIEWPORT_BUFFER = config.viewportBuffer || 200;
   const MIN_TEXT_LENGTH = config.minTextLength || (MODE === 'complete' ? 3 : 10);
-  const MAX_ELEMENTS = config.maxElements || 500; // safety limit
+  const MAX_ELEMENTS = config.maxElements || 500;
 
   // Tag type mappings for compression
   const TAG_MAP = {
@@ -619,15 +620,20 @@ window.extractSAM = function(config = {}) {
     }
 
     // Third pass: resolve container relationships
+    // Build element array for later interaction (parallel to nodes array)
+    const elements = []; // Array of DOM elements matching nodes by index
+    
     for (const node of nodes) {
       const cont = findContainer(node.element, nodes);
       if (cont !== null && cont !== node.idx && cont >= 0) {
         node.cont = cont;
       }
-      delete node.element; // Remove temporary reference
+      // Store element reference in array (idx matches node.idx)
+      elements[node.idx] = node.element;
+      delete node.element; // Remove temporary reference from node
     }
 
-    // Build final SAM structure
+    // Build final SAM structure (without element references - JSON serializable)
     const sam = {
       meta: {
         url: window.location.href,
@@ -641,7 +647,7 @@ window.extractSAM = function(config = {}) {
       nodes: nodes
     };
 
-    return sam;
+    return { sam, elements }; // Return both separately
   }
 
   /**
@@ -677,50 +683,7 @@ window.extractSAM = function(config = {}) {
   }
 
   // Execute extraction and return result
-  const sam = extractSAM();
-  
-  // Store elements for later retrieval
-  const allElements = document.querySelectorAll('*');
-  const interactiveElements = [];
-  const interactiveSet = new Set();
-  
-  for (const el of allElements) {
-    if (isInteractive(el)) {
-      interactiveElements.push(el);
-      interactiveSet.add(el);
-    }
-  }
-
-  const filteredInteractive = interactiveElements.filter(el => {
-    for (const child of el.querySelectorAll('*')) {
-      if (interactiveSet.has(child) && child !== el) {
-        const childTag = child.tagName;
-        const parentTag = el.tagName;
-        if ((parentTag === 'DIV' || parentTag === 'SPAN') && el.hasAttribute('role')) {
-          return false;
-        }
-      }
-    }
-    return true;
-  });
-
-  const textElements = [];
-  for (const el of allElements) {
-    if (isRelevantText(el) && !interactiveSet.has(el)) {
-      let hasInteractiveDescendant = false;
-      for (const child of el.querySelectorAll('*')) {
-        if (interactiveSet.has(child)) {
-          hasInteractiveDescendant = true;
-          break;
-        }
-      }
-      if (!hasInteractiveDescendant) {
-        textElements.push(el);
-      }
-    }
-  }
-
-  const allRelevant = [...filteredInteractive, ...textElements];
+  const { sam, elements } = extractSAM();
   
   // Return both JSON and text formats
   return {
@@ -737,12 +700,12 @@ window.extractSAM = function(config = {}) {
     
     // Helper method to get element by index
     getElement: (idx) => {
-      return allRelevant[idx] || null;
+      return elements[idx] || null;
     },
     
     // Helper method to interact with element
     click: (idx) => {
-      const el = allRelevant[idx];
+      const el = elements[idx];
       if (el) {
         el.click();
         return true;
@@ -752,7 +715,7 @@ window.extractSAM = function(config = {}) {
     
     // Helper to set input value
     setValue: (idx, value) => {
-      const el = allRelevant[idx];
+      const el = elements[idx];
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT')) {
         el.value = value;
         // Trigger input and change events
@@ -765,7 +728,7 @@ window.extractSAM = function(config = {}) {
     
     // Helper to get current value
     getValue: (idx) => {
-      const el = allRelevant[idx];
+      const el = elements[idx];
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT')) {
         return el.value;
       }

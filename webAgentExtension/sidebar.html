@@ -150,36 +150,6 @@
             flex-shrink: 0;
         }
 
-        .mode-selector {
-            display: flex;
-            gap: 4px;
-            margin-bottom: 8px;
-        }
-
-        .mode-btn {
-            flex: 1;
-            padding: 6px;
-            background: #1a1a1a;
-            border: 1px solid #555;
-            border-radius: 3px;
-            color: #888;
-            font-size: 10px;
-            cursor: pointer;
-            text-align: center;
-            transition: all 0.2s;
-        }
-
-        .mode-btn:hover {
-            background: #202020;
-            border-color: #666;
-        }
-
-        .mode-btn.active {
-            background: #555;
-            border-color: #666;
-            color: #fff;
-        }
-
         .input-wrapper {
             display: flex;
             gap: 8px;
@@ -455,11 +425,6 @@
 
         <!-- Input Area -->
         <div class="input-container">
-            <div class="mode-selector">
-                <div class="mode-btn" data-mode="minimal">Minimal</div>
-                <div class="mode-btn active" data-mode="balanced">Balanced</div>
-                <div class="mode-btn" data-mode="complete">Complete</div>
-            </div>
             <div class="input-wrapper">
                 <div class="input-box">
                     <textarea 
@@ -477,6 +442,7 @@
             <div class="status-dot" id="statusDot"></div>
             <div class="status-text" id="statusText">Ready</div>
             <div class="status-count" id="statusCount">-</div>
+            <button class="settings-btn" id="injectBtn" style="margin-left: auto; padding: 4px 8px; font-size: 10px;">Inject Scripts</button>
         </div>
     </div>
 
@@ -495,8 +461,8 @@
                 <div class="form-group">
                     <label class="form-label">API Endpoint</label>
                     <input type="text" id="apiEndpoint" class="form-input" 
-                           placeholder="https://api.openai.com/v1/chat/completions">
-                    <div class="hint">OpenAI-compatible API endpoint</div>
+                           placeholder="https://api.openai.com/v1">
+                    <div class="hint">OpenAI-compatible API base URL (without /chat/completions)</div>
                 </div>
 
                 <div class="form-group">
@@ -508,8 +474,12 @@
 
                 <div class="form-group">
                     <label class="form-label">Model</label>
+                    <select id="modelSelect" class="form-input" style="display: none;">
+                        <option value="">Loading models...</option>
+                    </select>
                     <input type="text" id="modelName" class="form-input" 
                            placeholder="gpt-3.5-turbo" value="gpt-3.5-turbo">
+                    <div class="hint" id="modelHint">Enter model name manually</div>
                 </div>
 
                 <button id="testApiBtn" class="btn btn-primary">Test Connection</button>

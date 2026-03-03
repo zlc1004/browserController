@@ -2,7 +2,6 @@
 // Handles page analysis and agent interactions
 
 (function() {
-  'use strict';
 
   console.log('Web Agent Assistant: Content script loaded');
 
