@@ -2,88 +2,329 @@
 <html>
 <head>
     <meta charset="utf-8">
-    <title>Web Agent Assistant</title>
+    <title>Web Agent</title>
     <style>
         * {
             box-sizing: border-box;
         }
 
         body {
-            width: 400px;
+            width: 350px;
             padding: 0;
             margin: 0;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+            font-family: 'Segoe UI', Arial, sans-serif;
             background: #1a1a1a;
             color: #e0e0e0;
             font-size: 13px;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
         }
 
+        /* Header */
         .header {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            padding: 20px;
-            text-align: center;
-            border-bottom: 1px solid #2d2d2d;
-        }
-
-        .header h1 {
-            margin: 0 0 5px 0;
-            font-size: 18px;
-            font-weight: 600;
-            color: white;
-        }
-
-        .header p {
-            margin: 0;
-            font-size: 11px;
-            opacity: 0.9;
-            color: white;
-        }
-
-        .container {
-            padding: 15px;
-        }
-
-        .section {
             background: #2d2d2d;
-            border-radius: 6px;
-            padding: 15px;
-            margin-bottom: 15px;
-            border: 1px solid #404040;
-        }
-
-        .section-title {
-            font-weight: 600;
-            font-size: 13px;
-            margin-bottom: 12px;
-            color: #ffffff;
+            padding: 12px 15px;
+            border-bottom: 1px solid #404040;
             display: flex;
             align-items: center;
             justify-content: space-between;
+            flex-shrink: 0;
         }
 
-        .badge {
-            display: inline-block;
-            padding: 2px 8px;
-            border-radius: 10px;
-            font-size: 10px;
+        .header-title {
+            font-size: 14px;
             font-weight: 500;
+            color: #ffffff;
+        }
+
+        .header-subtitle {
+            font-size: 11px;
+            color: #888;
+        }
+
+        .settings-btn {
+            background: transparent;
+            border: 1px solid #555;
+            color: #e0e0e0;
+            padding: 6px 12px;
+            border-radius: 3px;
+            font-size: 11px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .settings-btn:hover {
             background: #404040;
-            color: #b0b0b0;
+            border-color: #666;
         }
 
-        .badge-success {
-            background: #1a4d2e;
-            color: #4caf50;
+        /* Chat Container */
+        .chat-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
         }
 
-        .badge-error {
-            background: #4d1a1a;
+        /* Messages Area */
+        .messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 15px;
+        }
+
+        .message {
+            margin-bottom: 15px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .message-header {
+            font-size: 11px;
+            color: #888;
+            margin-bottom: 4px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .message-role {
+            font-weight: 500;
+        }
+
+        .message-time {
+            color: #666;
+        }
+
+        .message-content {
+            background: #2d2d2d;
+            padding: 10px 12px;
+            border-radius: 6px;
+            border: 1px solid #404040;
+            font-size: 12px;
+            line-height: 1.5;
+            color: #d0d0d0;
+        }
+
+        .message.user .message-content {
+            background: #404040;
+            border-color: #555;
+        }
+
+        .message.system .message-content {
+            background: #1a1a1a;
+            border-color: #333;
+            font-size: 11px;
+            color: #888;
+        }
+
+        .message.error .message-content {
+            background: #2e1a1a;
+            border-color: #4d1a1a;
             color: #f44336;
         }
 
-        .badge-warning {
-            background: #4d3a1a;
-            color: #ff9800;
+        .message-content pre {
+            background: #0d0d0d;
+            padding: 8px;
+            border-radius: 3px;
+            overflow-x: auto;
+            font-size: 11px;
+            margin: 6px 0;
+        }
+
+        .message-content code {
+            background: #0d0d0d;
+            padding: 2px 4px;
+            border-radius: 2px;
+            font-family: 'Courier New', monospace;
+            font-size: 11px;
+        }
+
+        /* Input Area */
+        .input-container {
+            background: #2d2d2d;
+            border-top: 1px solid #404040;
+            padding: 12px;
+            flex-shrink: 0;
+        }
+
+        .mode-selector {
+            display: flex;
+            gap: 4px;
+            margin-bottom: 8px;
+        }
+
+        .mode-btn {
+            flex: 1;
+            padding: 6px;
+            background: #1a1a1a;
+            border: 1px solid #555;
+            border-radius: 3px;
+            color: #888;
+            font-size: 10px;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.2s;
+        }
+
+        .mode-btn:hover {
+            background: #202020;
+            border-color: #666;
+        }
+
+        .mode-btn.active {
+            background: #555;
+            border-color: #666;
+            color: #fff;
+        }
+
+        .input-wrapper {
+            display: flex;
+            gap: 8px;
+            align-items: flex-end;
+        }
+
+        .input-box {
+            flex: 1;
+            position: relative;
+        }
+
+        .input-textarea {
+            width: 100%;
+            min-height: 60px;
+            max-height: 120px;
+            padding: 8px;
+            background: #1a1a1a;
+            border: 1px solid #555;
+            border-radius: 3px;
+            color: #e0e0e0;
+            font-size: 12px;
+            font-family: inherit;
+            resize: vertical;
+            transition: border-color 0.2s;
+        }
+
+        .input-textarea:focus {
+            outline: none;
+            border-color: #888;
+            background: #202020;
+        }
+
+        .input-textarea::placeholder {
+            color: #666;
+        }
+
+        .send-btn {
+            padding: 8px 16px;
+            background: #555;
+            border: 1px solid #666;
+            border-radius: 3px;
+            color: #fff;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+
+        .send-btn:hover:not(:disabled) {
+            background: #666;
+            border-color: #777;
+        }
+
+        .send-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Status Bar */
+        .status-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            background: #1a1a1a;
+            border-top: 1px solid #333;
+            font-size: 11px;
+        }
+
+        .status-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #666;
+        }
+
+        .status-dot.active {
+            background: #4caf50;
+        }
+
+        .status-dot.error {
+            background: #f44336;
+        }
+
+        .status-text {
+            flex: 1;
+            color: #888;
+        }
+
+        .status-count {
+            color: #666;
+        }
+
+        /* Settings Page */
+        .settings-page {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+        }
+
+        .settings-page.active {
+            display: flex;
+        }
+
+        .settings-header {
+            background: #2d2d2d;
+            padding: 12px 15px;
+            border-bottom: 1px solid #404040;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .back-btn {
+            background: transparent;
+            border: 1px solid #555;
+            color: #e0e0e0;
+            padding: 6px 12px;
+            border-radius: 3px;
+            font-size: 11px;
+            cursor: pointer;
+        }
+
+        .back-btn:hover {
+            background: #404040;
+        }
+
+        .settings-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 15px;
+        }
+
+        .settings-section {
+            margin-bottom: 20px;
+        }
+
+        .settings-section-title {
+            font-size: 13px;
+            font-weight: 500;
+            color: #fff;
+            margin-bottom: 10px;
+            padding-bottom: 6px;
+            border-bottom: 1px solid #404040;
         }
 
         .form-group {
@@ -92,332 +333,64 @@
 
         .form-label {
             display: block;
-            margin-bottom: 6px;
-            font-size: 12px;
-            font-weight: 500;
-            color: #b0b0b0;
+            font-size: 11px;
+            color: #888;
+            margin-bottom: 4px;
         }
 
-        .form-input, .form-select, .form-textarea {
+        .form-input {
             width: 100%;
-            padding: 8px 10px;
-            border: 1px solid #555555;
-            border-radius: 4px;
-            font-size: 12px;
+            padding: 8px;
             background: #1a1a1a;
+            border: 1px solid #555;
+            border-radius: 3px;
             color: #e0e0e0;
+            font-size: 12px;
             font-family: inherit;
-            transition: border-color 0.2s;
         }
 
-        .form-input:focus, .form-select:focus, .form-textarea:focus {
+        .form-input:focus {
             outline: none;
-            border-color: #667eea;
+            border-color: #888;
             background: #202020;
-        }
-
-        .form-textarea {
-            resize: vertical;
-            min-height: 80px;
-            font-family: 'Courier New', monospace;
         }
 
         .btn {
             padding: 8px 14px;
-            border: none;
-            border-radius: 4px;
+            background: #404040;
+            border: 1px solid #555;
+            border-radius: 3px;
+            color: #e0e0e0;
             font-size: 12px;
-            font-weight: 500;
             cursor: pointer;
             transition: all 0.2s;
-            text-align: center;
-            display: inline-block;
-            background: #404040;
-            color: #e0e0e0;
         }
 
-        .btn:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-        }
-
-        .btn:hover:not(:disabled) {
-            transform: translateY(-1px);
-            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+        .btn:hover {
+            background: #4a4a4a;
+            border-color: #666;
         }
 
         .btn-primary {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
+            background: #555;
+            border-color: #666;
         }
 
-        .btn-success {
-            background: #4caf50;
-            color: white;
-        }
-
-        .btn-danger {
-            background: #f44336;
-            color: white;
-        }
-
-        .btn-secondary {
-            background: #404040;
-            border: 1px solid #555555;
-        }
-
-        .btn-group {
-            display: flex;
-            gap: 8px;
-            margin-top: 10px;
-        }
-
-        .btn-group .btn {
-            flex: 1;
-        }
-
-        .btn-block {
-            width: 100%;
-            margin-top: 10px;
-        }
-
-        .info-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 10px;
-            margin-bottom: 12px;
-        }
-
-        .info-item {
-            background: #1a1a1a;
-            padding: 10px;
-            border-radius: 4px;
-            border: 1px solid #555555;
-        }
-
-        .info-label {
-            font-size: 10px;
-            color: #b0b0b0;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            margin-bottom: 4px;
-        }
-
-        .info-value {
-            font-size: 16px;
-            font-weight: 600;
-            color: #ffffff;
-        }
-
-        .status-indicator {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            padding: 10px;
-            background: #1a1a1a;
-            border-radius: 4px;
-            border: 1px solid #555555;
-            margin-bottom: 12px;
-        }
-
-        .status-dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
+        .btn-primary:hover {
             background: #666;
-            flex-shrink: 0;
+            border-color: #777;
         }
 
-        .status-dot.active {
-            background: #4caf50;
-            box-shadow: 0 0 8px #4caf50;
-        }
-
-        .status-text {
-            font-size: 12px;
-            color: #b0b0b0;
-            flex: 1;
-        }
-
-        .output-box {
-            background: #1a1a1a;
-            border: 1px solid #555555;
-            border-radius: 4px;
-            padding: 12px;
-            max-height: 300px;
-            overflow-y: auto;
-            font-family: 'Courier New', monospace;
-            font-size: 11px;
-            line-height: 1.5;
-            color: #d0d0d0;
-            margin-top: 10px;
-        }
-
-        .output-box:empty::before {
-            content: 'No output yet. Extract a page to see the SAM output here.';
+        .hint {
+            font-size: 10px;
             color: #666;
-            font-style: italic;
+            margin-top: 4px;
+            line-height: 1.4;
         }
 
-        .log-entry {
-            margin-bottom: 4px;
-            padding: 4px 0;
-            border-bottom: 1px solid #2d2d2d;
-        }
-
-        .log-entry:last-child {
-            border-bottom: none;
-        }
-
-        .log-time {
-            color: #888;
-            font-size: 10px;
-            margin-right: 8px;
-        }
-
-        .log-message {
-            color: #d0d0d0;
-        }
-
-        .log-error {
-            color: #f44336;
-        }
-
-        .log-success {
-            color: #4caf50;
-        }
-
-        .log-warning {
-            color: #ff9800;
-        }
-
-        .accordion {
-            border: 1px solid #555555;
-            border-radius: 4px;
-            overflow: hidden;
-            margin-bottom: 12px;
-        }
-
-        .accordion-header {
-            padding: 12px;
-            background: #1a1a1a;
-            cursor: pointer;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-weight: 500;
-            font-size: 12px;
-            transition: background 0.2s;
-        }
-
-        .accordion-header:hover {
-            background: #202020;
-        }
-
-        .accordion-content {
-            padding: 15px;
-            display: none;
-            background: #2d2d2d;
-        }
-
-        .accordion-content.active {
-            display: block;
-        }
-
-        .accordion-arrow {
-            transition: transform 0.2s;
-            font-size: 10px;
-        }
-
-        .accordion-arrow.active {
-            transform: rotate(180deg);
-        }
-
-        .tabs {
-            display: flex;
-            gap: 2px;
-            margin-bottom: 15px;
-            border-bottom: 2px solid #2d2d2d;
-        }
-
-        .tab {
-            padding: 10px 15px;
-            cursor: pointer;
-            background: transparent;
-            border: none;
-            color: #b0b0b0;
-            font-size: 12px;
-            font-weight: 500;
-            transition: all 0.2s;
-            border-bottom: 2px solid transparent;
-            margin-bottom: -2px;
-        }
-
-        .tab:hover {
-            color: #e0e0e0;
-        }
-
-        .tab.active {
-            color: #667eea;
-            border-bottom-color: #667eea;
-        }
-
-        .tab-content {
-            display: none;
-        }
-
-        .tab-content.active {
-            display: block;
-        }
-
-        .mode-selector {
-            display: flex;
-            gap: 4px;
-            margin-bottom: 12px;
-        }
-
-        .mode-option {
-            flex: 1;
-            padding: 8px;
-            border: 1px solid #555555;
-            border-radius: 4px;
-            text-align: center;
-            cursor: pointer;
-            background: #1a1a1a;
-            color: #b0b0b0;
-            font-size: 11px;
-            font-weight: 500;
-            transition: all 0.2s;
-        }
-
-        .mode-option:hover {
-            background: #202020;
-            border-color: #666666;
-        }
-
-        .mode-option.active {
-            background: #667eea;
-            border-color: #667eea;
-            color: white;
-        }
-
-        .code-block {
-            background: #0d0d0d;
-            border: 1px solid #333;
-            border-radius: 4px;
-            padding: 10px;
-            margin-top: 10px;
-            font-family: 'Courier New', monospace;
-            font-size: 11px;
-            white-space: pre-wrap;
-            word-wrap: break-word;
-            max-height: 200px;
-            overflow-y: auto;
-        }
-
+        /* Scrollbar */
         ::-webkit-scrollbar {
-            width: 8px;
-            height: 8px;
+            width: 6px;
         }
 
         ::-webkit-scrollbar-track {
@@ -426,161 +399,166 @@
 
         ::-webkit-scrollbar-thumb {
             background: #404040;
-            border-radius: 4px;
+            border-radius: 3px;
         }
 
         ::-webkit-scrollbar-thumb:hover {
-            background: #555555;
+            background: #555;
+        }
+
+        /* Empty state */
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #666;
+            text-align: center;
+            padding: 40px 20px;
+        }
+
+        .empty-state-icon {
+            font-size: 48px;
+            margin-bottom: 12px;
+            opacity: 0.5;
+        }
+
+        .empty-state-text {
+            font-size: 13px;
+            line-height: 1.6;
         }
     </style>
 </head>
 <body>
-    <div class="header">
-        <h1>🤖 Web Agent Assistant</h1>
-        <p>AI-powered semantic page understanding</p>
+    <!-- Main Chat View -->
+    <div id="chatView" class="chat-container">
+        <!-- Header -->
+        <div class="header">
+            <div>
+                <div class="header-title">Web Agent</div>
+                <div class="header-subtitle">AI Assistant</div>
+            </div>
+            <button class="settings-btn" id="openSettingsBtn">Settings</button>
+        </div>
+
+        <!-- Messages -->
+        <div class="messages" id="messages">
+            <div class="empty-state">
+                <div class="empty-state-icon">💬</div>
+                <div class="empty-state-text">
+                    Ask me to interact with this page.<br>
+                    I can click, fill forms, and extract data.
+                </div>
+            </div>
+        </div>
+
+        <!-- Input Area -->
+        <div class="input-container">
+            <div class="mode-selector">
+                <div class="mode-btn" data-mode="minimal">Minimal</div>
+                <div class="mode-btn active" data-mode="balanced">Balanced</div>
+                <div class="mode-btn" data-mode="complete">Complete</div>
+            </div>
+            <div class="input-wrapper">
+                <div class="input-box">
+                    <textarea 
+                        id="messageInput" 
+                        class="input-textarea" 
+                        placeholder="Ask me to do something on this page..."
+                        rows="2"></textarea>
+                </div>
+                <button id="sendBtn" class="send-btn">Send</button>
+            </div>
+        </div>
+
+        <!-- Status Bar -->
+        <div class="status-bar">
+            <div class="status-dot" id="statusDot"></div>
+            <div class="status-text" id="statusText">Ready</div>
+            <div class="status-count" id="statusCount">-</div>
+        </div>
     </div>
 
-    <div class="container">
-        <!-- Status Section -->
-        <div class="section">
-            <div class="status-indicator">
-                <div class="status-dot" id="statusDot"></div>
-                <div class="status-text" id="statusText">Waiting for page...</div>
-            </div>
-
-            <div class="info-grid">
-                <div class="info-item">
-                    <div class="info-label">Elements</div>
-                    <div class="info-value" id="elementCount">-</div>
-                </div>
-                <div class="info-item">
-                    <div class="info-label">Interactive</div>
-                    <div class="info-value" id="interactiveCount">-</div>
-                </div>
-            </div>
+    <!-- Settings View -->
+    <div id="settingsView" class="settings-page">
+        <div class="settings-header">
+            <button class="back-btn" id="backBtn">← Back</button>
+            <div class="header-title">Settings</div>
         </div>
 
-        <!-- Page Control -->
-        <div class="section">
-            <div class="section-title">
-                Page Analysis
-                <span class="badge" id="modeBadge">balanced</span>
-            </div>
-
-            <div class="mode-selector">
-                <div class="mode-option" data-mode="minimal">
-                    Minimal
+        <div class="settings-content">
+            <!-- API Configuration -->
+            <div class="settings-section">
+                <div class="settings-section-title">API Configuration</div>
+                
+                <div class="form-group">
+                    <label class="form-label">API Endpoint</label>
+                    <input type="text" id="apiEndpoint" class="form-input" 
+                           placeholder="https://api.openai.com/v1/chat/completions">
+                    <div class="hint">OpenAI-compatible API endpoint</div>
                 </div>
-                <div class="mode-option active" data-mode="balanced">
-                    Balanced
+
+                <div class="form-group">
+                    <label class="form-label">API Key</label>
+                    <input type="password" id="apiKey" class="form-input" 
+                           placeholder="sk-...">
+                    <div class="hint">Your API authentication token</div>
                 </div>
-                <div class="mode-option" data-mode="complete">
-                    Complete
+
+                <div class="form-group">
+                    <label class="form-label">Model</label>
+                    <input type="text" id="modelName" class="form-input" 
+                           placeholder="gpt-3.5-turbo" value="gpt-3.5-turbo">
+                </div>
+
+                <button id="testApiBtn" class="btn btn-primary">Test Connection</button>
+            </div>
+
+            <!-- Page Extraction -->
+            <div class="settings-section">
+                <div class="settings-section-title">Extraction Settings</div>
+                
+                <div class="form-group">
+                    <label class="form-label">Default Mode</label>
+                    <select id="defaultMode" class="form-input">
+                        <option value="minimal">Minimal</option>
+                        <option value="balanced" selected>Balanced</option>
+                        <option value="complete">Complete</option>
+                    </select>
+                    <div class="hint">Default extraction mode for pages</div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Auto-extract on load</label>
+                    <input type="checkbox" id="autoExtract" style="margin-right: 6px;">
+                    <span style="font-size: 11px; color: #888;">Extract page automatically</span>
                 </div>
             </div>
 
-            <button id="extractBtn" class="btn btn-primary btn-block">
-                📊 Extract Page
-            </button>
-            
-            <button id="refreshPageBtn" class="btn btn-secondary btn-block" style="margin-top: 8px;">
-                🔄 Refresh Current Page
-            </button>
-        </div>
-
-        <!-- AI Agent Prompt -->
-        <div class="section">
-            <div class="section-title">AI Agent Prompt</div>
-            
-            <div class="form-group">
-                <label class="form-label">Task Description</label>
-                <textarea id="agentPrompt" class="form-textarea" placeholder="Enter what you want the AI agent to do on this page...
-
-Examples:
-- Click the Submit button
-- Fill out the form with my information
-- Find and click the Login link
-- Extract all product names from this page"></textarea>
-            </div>
-
-            <div class="form-group">
-                <label class="form-label">API Endpoint</label>
-                <input type="text" id="apiEndpoint" class="form-input" 
-                       placeholder="https://api.openai.com/v1/chat/completions">
-            </div>
-
-            <div class="form-group">
-                <label class="form-label">API Key</label>
-                <input type="password" id="apiKey" class="form-input" 
-                       placeholder="sk-...">
-            </div>
-
-            <div class="btn-group">
-                <button id="executeBtn" class="btn btn-success">▶ Execute</button>
-                <button id="stopBtn" class="btn btn-danger" disabled>⏹ Stop</button>
-            </div>
-        </div>
-
-        <!-- Tabs -->
-        <div class="tabs">
-            <button class="tab active" data-tab="output">Output</button>
-            <button class="tab" data-tab="sam">SAM Data</button>
-            <button class="tab" data-tab="logs">Logs</button>
-        </div>
-
-        <!-- Tab Contents -->
-        <div id="outputTab" class="tab-content active">
-            <div class="section">
-                <div class="section-title">Agent Output</div>
-                <div id="agentOutput" class="output-box"></div>
-            </div>
-        </div>
-
-        <div id="samTab" class="tab-content">
-            <div class="section">
-                <div class="section-title">SAM Extraction</div>
-                <div class="btn-group">
-                    <button id="copyTextBtn" class="btn btn-secondary">Copy Text</button>
-                    <button id="copyJsonBtn" class="btn btn-secondary">Copy JSON</button>
+            <!-- Advanced -->
+            <div class="settings-section">
+                <div class="settings-section-title">Advanced</div>
+                
+                <div class="form-group">
+                    <label class="form-label">Max Tokens</label>
+                    <input type="number" id="maxTokens" class="form-input" 
+                           value="500" min="100" max="2000">
+                    <div class="hint">Maximum tokens for AI responses</div>
                 </div>
-                <div id="samOutput" class="output-box"></div>
-            </div>
-        </div>
 
-        <div id="logsTab" class="tab-content">
-            <div class="section">
-                <div class="section-title">Activity Logs</div>
-                <button id="clearLogsBtn" class="btn btn-secondary btn-block">Clear Logs</button>
-                <div id="logsOutput" class="output-box"></div>
+                <div class="form-group">
+                    <label class="form-label">Temperature</label>
+                    <input type="number" id="temperature" class="form-input" 
+                           value="0.1" min="0" max="2" step="0.1">
+                    <div class="hint">Response randomness (0 = focused, 2 = creative)</div>
+                </div>
             </div>
-        </div>
 
-        <!-- Quick Actions -->
-        <div class="section">
-            <div class="accordion">
-                <div class="accordion-header" id="actionsHeader">
-                    <span>Quick Actions</span>
-                    <span class="accordion-arrow">▼</span>
-                </div>
-                <div class="accordion-content" id="actionsContent">
-                    <div class="form-group">
-                        <label class="form-label">Element Index</label>
-                        <input type="number" id="elementIdx" class="form-input" 
-                               placeholder="0" min="0">
-                    </div>
-                    <div class="btn-group">
-                        <button id="clickElBtn" class="btn btn-secondary">Click</button>
-                        <button id="getValueBtn" class="btn btn-secondary">Get Value</button>
-                    </div>
-                    <div class="form-group" style="margin-top: 10px;">
-                        <label class="form-label">Set Value</label>
-                        <input type="text" id="elementValue" class="form-input" 
-                               placeholder="Value to set">
-                    </div>
-                    <button id="setValueBtn" class="btn btn-secondary btn-block">
-                        Set Value
-                    </button>
-                </div>
+            <!-- Actions -->
+            <div class="settings-section">
+                <button id="saveSettingsBtn" class="btn btn-primary" style="width: 100%; margin-bottom: 8px;">Save Settings</button>
+                <button id="clearHistoryBtn" class="btn" style="width: 100%;">Clear Chat History</button>
             </div>
         </div>
     </div>
