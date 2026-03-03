@@ -7,6 +7,7 @@ class WebAgent {
     this.currentURL = null;
     this.isProcessing = false;
     this.messages = [];
+    this.conversationContext = null; // Track ongoing multi-step task
     this.settings = {
       apiEndpoint: '',
       apiKey: '',
@@ -92,10 +93,30 @@ class WebAgent {
       return;
     }
 
+    // Start conversation with initial message
+    this.conversationContext = message;
+    await this.processConversation(message, false);
+  }
+
+  async processConversation(userMessage, isFollowUp = false, stepCount = 0) {
+    const MAX_STEPS = 10; // Safety limit
+
+    // Safety check
+    if (stepCount >= MAX_STEPS) {
+      this.addMessage('error', `Task exceeded maximum steps (${MAX_STEPS}). Stopping for safety.`);
+      this.isProcessing = false;
+      document.getElementById('sendBtn').disabled = false;
+      this.updateStatus('Ready', 'active');
+      this.conversationContext = null;
+      return;
+    }
+
     // Process
-    this.isProcessing = true;
-    document.getElementById('sendBtn').disabled = true;
-    this.updateStatus('Processing...', 'active');
+    if (!isFollowUp) {
+      this.isProcessing = true;
+      document.getElementById('sendBtn').disabled = true;
+      this.updateStatus('Processing...', 'active');
+    }
 
     try {
       // First, extract page if not already done
@@ -105,8 +126,13 @@ class WebAgent {
       }
 
       // Call AI
-      this.addSystemMessage('Thinking...');
-      const response = await this.callAI(message);
+      if (!isFollowUp) {
+        this.addSystemMessage('Thinking...');
+      } else {
+        this.addSystemMessage(`🔄 Step ${stepCount + 1}: Continuing task...`);
+      }
+      
+      const response = await this.callAI(userMessage, isFollowUp);
       
       // Parse JSON response
       let jsonResponse;
@@ -125,6 +151,7 @@ class WebAgent {
         this.updateStatus('Ready', 'active');
         this.isProcessing = false;
         document.getElementById('sendBtn').disabled = false;
+        this.conversationContext = null;
         return;
       }
 
@@ -138,19 +165,57 @@ class WebAgent {
         this.addMessage('assistant', jsonResponse.response);
       }
 
+      // Store URL before executing commands
+      const urlBefore = this.currentURL;
+
       // Execute commands
       if (jsonResponse.commands && jsonResponse.commands.length > 0) {
-        await this.executeCommandsFromJSON(jsonResponse.commands);
+        await this.executeCommandsFromJSON(jsonResponse.commands, jsonResponse.finished !== false);
       }
 
-      this.updateStatus('Ready', 'active');
+      // Check if task is finished
+      if (jsonResponse.finished === false) {
+        this.addSystemMessage('⏳ Task not complete, checking for changes...');
+        
+        // Wait a moment for any changes to take effect
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        
+        // Check if page changed
+        const urlAfter = await this.getCurrentURL();
+        
+        if (urlAfter !== urlBefore) {
+          // Page changed, extract and continue
+          this.addSystemMessage(`📄 Page navigated to: ${urlAfter}`);
+          this.addSystemMessage('🔄 Auto-extracting new page...');
+          
+          await new Promise(resolve => setTimeout(resolve, 1500));
+          
+          // Try to ensure content script is loaded
+          await this.ensureContentScript();
+          
+          // Extract new page
+          this.currentSAM = null;
+          this.currentURL = urlAfter;
+          await this.extractPage();
+        }
+        
+        // Continue conversation with AI
+        await this.processConversation(this.conversationContext, true, stepCount + 1);
+      } else {
+        // Task complete
+        this.addSystemMessage('✅ Task complete');
+        this.updateStatus('Ready', 'active');
+        this.isProcessing = false;
+        document.getElementById('sendBtn').disabled = false;
+        this.conversationContext = null;
+      }
 
     } catch (error) {
       this.addMessage('error', `Error: ${error.message}`);
       this.updateStatus('Error', 'error');
-    } finally {
       this.isProcessing = false;
       document.getElementById('sendBtn').disabled = false;
+      this.conversationContext = null;
     }
   }
 
@@ -214,18 +279,51 @@ class WebAgent {
     }
   }
 
-  async callAI(userMessage) {
+  async getCurrentURL() {
+    try {
+      const tabs = await browser.tabs.query({ active: true, currentWindow: true });
+      if (tabs.length > 0) {
+        return tabs[0].url;
+      }
+    } catch (error) {
+      console.error('Failed to get current URL:', error);
+    }
+    return this.currentURL;
+  }
+
+  async ensureContentScript() {
+    try {
+      await browser.tabs.sendMessage(this.currentTab.id, { action: 'ping' });
+    } catch (error) {
+      // Content script not loaded, inject it
+      this.addSystemMessage('Injecting content scripts...');
+      try {
+        await browser.tabs.executeScript(this.currentTab.id, {
+          file: 'scripts/sam-extractor.js'
+        });
+        await browser.tabs.executeScript(this.currentTab.id, {
+          file: 'scripts/content.js'
+        });
+        await new Promise(resolve => setTimeout(resolve, 500));
+      } catch (injectError) {
+        throw new Error('Failed to inject scripts on new page');
+      }
+    }
+  }
+
+  async callAI(userMessage, isFollowUp = false) {
     if (!this.settings.apiEndpoint || !this.settings.apiKey) {
       throw new Error('Please configure API settings first (click Settings)');
     }
 
-    const prompt = this.buildPrompt(userMessage);
+    const prompt = this.buildPrompt(userMessage, isFollowUp);
     
     // Build full endpoint URL
     const chatEndpoint = this.settings.apiEndpoint + '/chat/completions';
 
     console.log('Calling AI with model:', this.settings.modelName);
     console.log('Endpoint:', chatEndpoint);
+    console.log('Is follow-up:', isFollowUp);
 
     const response = await fetch(chatEndpoint, {
       method: 'POST',
@@ -249,12 +347,18 @@ CRITICAL: Always respond with ONLY valid JSON. No extra text before or after. Fo
 {
   "thought": "your internal reasoning",
   "response": "natural language answer to user",
+  "finished": false,
   "commands": [
     {"action": "CLICK", "index": 5},
     {"action": "SET", "index": 3, "value": "text"},
     {"action": "GET", "index": 2}
   ]
 }
+
+The "finished" field:
+- Set to false if the task requires multiple steps or navigation (e.g., "fill form then submit", "go to page X then click Y")
+- Set to true when the task is complete or you're just answering a question
+- If finished=false, you will receive the new page context after actions complete
 
 Available commands:
 - CLICK(index): Click buttons/links (btn, lnk types)
@@ -283,11 +387,11 @@ Rules:
     return data.choices[0].message.content;
   }
 
-  buildPrompt(userMessage) {
-    return `Current Page Structure:
+  buildPrompt(userMessage, isFollowUp = false) {
+    const baseContext = `Current Page Structure:
 ${this.currentSAM.text}
 
-User Request: ${userMessage}
+${isFollowUp ? 'Status: Previous actions completed. Continue with the task.' : `User Request: ${userMessage}`}
 
 Instructions:
 - Analyze the page structure above
@@ -321,6 +425,7 @@ IMPORTANT: Respond ONLY with valid JSON in this exact format:
 {
   "thought": "Your reasoning about what you see and what to do",
   "response": "Your answer to the user in natural language",
+  "finished": true,
   "commands": [
     {"action": "CLICK", "index": 5},
     {"action": "SET", "index": 3, "value": "example"},
@@ -328,8 +433,12 @@ IMPORTANT: Respond ONLY with valid JSON in this exact format:
   ]
 }
 
+Set "finished" to false if you need to continue after actions (e.g., navigation, multi-step tasks).
+Set "finished" to true when the task is complete.
 If no commands needed, use empty array: "commands": []
 Do not include any text outside the JSON object.`;
+    
+    return baseContext;
   }
 
   async executeCommandsFromJSON(commands) {
@@ -416,9 +525,6 @@ Do not include any text outside the JSON object.`;
 
   async clickElement(idx) {
     try {
-      // Store current URL before click
-      const urlBefore = this.currentURL;
-      
       const response = await this.sendMessageToTab({
         action: 'clickElement',
         idx: idx
@@ -426,65 +532,11 @@ Do not include any text outside the JSON object.`;
 
       if (response.success) {
         this.addSystemMessage(`Clicked: ${response.element}`);
-        
-        // Wait a moment for navigation to complete
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        
-        // Check if URL changed
-        await this.checkForPageChange(urlBefore);
       } else {
         throw new Error(response.error);
       }
     } catch (error) {
       this.addMessage('error', `Failed to click element ${idx}: ${error.message}`);
-    }
-  }
-
-  async checkForPageChange(previousURL) {
-    try {
-      // Get current tab info
-      const tabs = await browser.tabs.query({ active: true, currentWindow: true });
-      if (tabs.length > 0) {
-        const newURL = tabs[0].url;
-        
-        // Check if URL changed
-        if (previousURL && newURL !== previousURL) {
-          this.currentURL = newURL;
-          this.currentTab = tabs[0]; // Update tab reference
-          this.addSystemMessage(`📄 Page navigated to: ${newURL}`);
-          this.addSystemMessage('🔄 Auto-extracting new page...');
-          
-          // Wait a bit for page to fully load
-          await new Promise(resolve => setTimeout(resolve, 1500));
-          
-          // Check if content script is loaded on new page
-          try {
-            await browser.tabs.sendMessage(this.currentTab.id, { action: 'ping' });
-          } catch (error) {
-            // Content script not loaded, try to inject
-            this.addSystemMessage('Injecting content scripts...');
-            try {
-              await browser.tabs.executeScript(this.currentTab.id, {
-                file: 'scripts/sam-extractor.js'
-              });
-              await browser.tabs.executeScript(this.currentTab.id, {
-                file: 'scripts/content.js'
-              });
-              await new Promise(resolve => setTimeout(resolve, 500));
-            } catch (injectError) {
-              this.addMessage('error', 'Failed to inject scripts on new page. You may need to refresh.');
-              return;
-            }
-          }
-          
-          // Clear old SAM and extract new page
-          this.currentSAM = null;
-          await this.extractPage();
-        }
-      }
-    } catch (error) {
-      console.error('Error checking for page change:', error);
-      this.addMessage('error', `Failed to auto-extract new page: ${error.message}`);
     }
   }
 
