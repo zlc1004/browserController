@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head><title>Icon Generator</title></head>
+<body>
+<canvas id="canvas48" width="48" height="48"></canvas>
+<canvas id="canvas96" width="96" height="96"></canvas>
+<script>
+function drawIcon(canvas, size) {
+  const ctx = canvas.getContext('2d');
+  
+  // Background gradient
+  const gradient = ctx.createLinearGradient(0, 0, size, size);
+  gradient.addColorStop(0, '#667eea');
+  gradient.addColorStop(1, '#764ba2');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, size, size);
+  
+  // Robot emoji-style icon
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `bold ${size * 0.6}px Arial`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('🤖', size / 2, size / 2);
+}
+
+drawIcon(document.getElementById('canvas48'), 48);
+drawIcon(document.getElementById('canvas96'), 96);
+
+// Save instructions
+document.body.innerHTML += '<p>Right-click each canvas and "Save Image As..." to save as icon-48.png and icon-96.png</p>';
+</script>
+</body>
+</html>
